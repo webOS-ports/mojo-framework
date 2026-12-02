@@ -298,7 +298,9 @@ img.filetype-image {
   top: 74px; 
   bottom: 120px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-drawer-shadow > * { pointer-events: auto; }
 .palm-drawer-shadow.add-account {
   bottom: 62px; 
 }
@@ -312,7 +314,9 @@ img.filetype-image {
   left:0px; 
   right:0px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.synergy-accounts-footer > * { pointer-events: auto; }
 
 .synergy-accounts-footer-wrapper {
   margin-top:-10px;

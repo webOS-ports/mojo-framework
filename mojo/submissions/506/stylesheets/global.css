@@ -721,7 +721,9 @@ span.selected-char {
   height: 111px;
   background: url(../images/disclaimer-beta.png) no-repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+#palm-disclaimer > * { pointer-events: auto; }
 
 #palm-disclaimer.beta {
   background: url(../images/disclaimer-beta.png) no-repeat;     

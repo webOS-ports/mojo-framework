@@ -103,7 +103,9 @@
   text-transform: capitalize;
   text-shadow: #f2f2f2 0px 1px 0px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-page-header .title > * { pointer-events: auto; }
 
 .palm-page-header:not(.multi-line) .title,
 .palm-page-header.multi-line .title.truncating-text {

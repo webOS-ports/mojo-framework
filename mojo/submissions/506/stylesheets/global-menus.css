@@ -18,7 +18,9 @@
   position: fixed;
   z-index: 11001;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-menu > * { pointer-events: auto; }
 
 .palm-menu.view-menu {
   width: 100%;
@@ -29,7 +31,9 @@
   width: 100%;
   height: 50px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-menu > .palm-menu-fade > * { pointer-events: auto; }
 
 .palm-default > .palm-menu-fade {
   background: url(../images/view-menu-gradient.png) top left repeat-x;
@@ -366,7 +370,9 @@
   position: absolute;
   z-index: 19001;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-menu-panel-fade-top > * { pointer-events: auto; }
 
 .palm-menu-panel-fade-top-bg {
   position: absolute;
@@ -376,7 +382,9 @@
   border-width: 0 24px;
   -webkit-border-image: url(../images/palm-menu-panel-fade-top.png) 0 24 0 24 repeat repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-menu-panel-fade-top-bg > * { pointer-events: auto; }
 
 .palm-menu-panel-fade-bottom {
   margin: 0 -24px -15px -24px;
@@ -387,7 +395,9 @@
   position: absolute;
   z-index: 19001;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-menu-panel-fade-bottom > * { pointer-events: auto; }
 
 .palm-menu-panel-fade-bottom-bg {
   position: absolute;
@@ -397,7 +407,9 @@
   border-width: 0 24px;
   -webkit-border-image: url(../images/palm-menu-panel-fade-bottom.png) 0 24 0 24 repeat repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-menu-panel-fade-bottom-bg > * { pointer-events: auto; }
 
 .palm-menu-panel-fade-bottom-arrow {
   position: absolute;
@@ -406,7 +418,9 @@
   height: 28px;
   background: url(../images/palm-popup-fade-arrow-down.png) center center no-repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-menu-panel-fade-bottom-arrow > * { pointer-events: auto; }
 
 /* Popup Menus, List Selectors */
 
@@ -455,7 +469,9 @@
   height: 25px;
   top: -16px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-popup-fade-top > * { pointer-events: auto; }
 .palm-popup-fade-top > .fade-background {
   position: absolute;
   width: 100%;
@@ -463,7 +479,9 @@
   border-width: 0 24px;
   -webkit-border-image: url(../images/palm-popup-fade-top.png) 0 24 0 24 repeat repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-popup-fade-top > .fade-background > * { pointer-events: auto; }
 .palm-popup-fade-top > .fade-arrow {
   position: absolute;
   width: 100%;
@@ -471,7 +489,9 @@
   height: 25px;
   background: url(../images/palm-popup-fade-arrow-up.png) center center no-repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-popup-fade-top > .fade-arrow > * { pointer-events: auto; }
 
 .palm-popup-fade-bottom {
   position: absolute;
@@ -480,7 +500,9 @@
   height: 25px;
   bottom: -16px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-popup-fade-bottom > * { pointer-events: auto; }
 .palm-popup-fade-bottom > .fade-background {
   position: absolute;
   width: 100%;
@@ -488,7 +510,9 @@
   border-width: 0 24px;
   -webkit-border-image: url(../images/palm-popup-fade-bottom.png) 0 24 0 24 repeat repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-popup-fade-bottom > .fade-background > * { pointer-events: auto; }
 .palm-popup-fade-bottom > .fade-arrow {
   position: absolute;
   width: 100%;
@@ -496,7 +520,9 @@
   height: 25px;
   background: url(../images/palm-popup-fade-arrow-down.png) center center no-repeat;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-popup-fade-bottom > .fade-arrow > * { pointer-events: auto; }
 
 .palm-popup-icon.palm-account-icon,
 .palm-popup-icon {

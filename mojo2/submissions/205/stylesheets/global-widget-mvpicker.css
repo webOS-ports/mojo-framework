@@ -163,7 +163,9 @@
   top: 0px;
   margin: -19px 0px 0px -2px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-dark .palm-dialog-content .mv-top-fade > *, .mv-top-fade > * { pointer-events: auto; }
 
 .palm-dark .palm-dialog-content .mv-bottom-fade,
 .mv-bottom-fade {
@@ -175,7 +177,9 @@
   bottom: 0px;
   margin: 0px 0px -19px -2px;
   -webkit-palm-mouse-target: ignore;
+  pointer-events: none;
 }
+.palm-dark .palm-dialog-content .mv-bottom-fade > *, .mv-bottom-fade > * { pointer-events: auto; }
 
 .mv-value-list {
   text-align: center;
