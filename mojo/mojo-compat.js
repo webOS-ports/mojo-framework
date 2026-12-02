@@ -11,6 +11,20 @@
 	"use strict";
 
 	/*
+	 * WebSQL
+	 * ------
+	 * Mojo.Depot, and many apps directly, keep their data in WebSQL, which
+	 * Chromium no longer has: openDatabase is undefined and the first store
+	 * throws. /usr/palm/frameworks/websql/websql.js puts it back on SQLite in
+	 * WebAssembly. Written into the page here, while it is still being
+	 * parsed, so it runs before the framework and the app's own scripts.
+	 */
+	if (typeof window.openDatabase !== "function" && document.readyState === "loading") {
+		document.write('<script type="text/javascript"' +
+			' src="/usr/palm/frameworks/websql/websql.js"><\/script>');
+	}
+
+	/*
 	 * -webkit-border-image without border-style
 	 * ------------------------------------------
 	 * Practically every framed surface in Mojo - grouped lists, buttons,
