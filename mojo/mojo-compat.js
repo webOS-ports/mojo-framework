@@ -1213,6 +1213,62 @@
 		};
 	}
 
+	/*
+	 * No "$activity" where there is no activity
+	 * -----------------------------------------
+	 * Mojo.Service.Request adds {"$activity": {"activityId":
+	 * PalmSystem.activityId}} to the parameters of every call the app did
+	 * not give one of its own. WebAppMgr has no activity for an app and
+	 * says "0" - a string, so Mojo's check that there is one passes. A
+	 * service that validates its parameters against a schema then refuses
+	 * the whole call ("Could not validate json message against schema"):
+	 * connectionmanager/getstatus, the systemservice, and more - Engadget
+	 * says "Network connection not available" on a connected device.
+	 *
+	 * Where there is no activity (an id of "0", 0 or none), take the one
+	 * Mojo added back out before the call goes on the bus. An app that
+	 * passed its own $activity keeps it.
+	 */
+	function noActivity() {
+		var id = window.PalmSystem && window.PalmSystem.activityId;
+		return !id || id === "0" || id === 0;
+	}
+
+	function patchServiceRequest(win) {
+		var M = win.Mojo, R = M && M.Service && M.Service.Request;
+		// Mojo 2 has no doRequest and adds no $activity: nothing to take out
+		if (!R || !R.prototype || !R.prototype.request || !R.prototype.doRequest || R.prototype.request.luneos) {
+			return;
+		}
+		var request = R.prototype.request, doRequest = R.prototype.doRequest;
+		R.prototype.request = function () {
+			var p = this.options && this.options.parameters;
+			this.luneosOwnActivity = !!(p && p.$activity);
+			return request.apply(this, arguments);
+		};
+		R.prototype.request.luneos = true;
+		R.prototype.doRequest = function () {
+			if (!this.luneosOwnActivity && noActivity() && typeof this.parameters === "string" &&
+					this.parameters.indexOf('"$activity"') !== -1) {
+				try {
+					var params = JSON.parse(this.parameters);
+					delete params.$activity;
+					// Prototype's own encoder: JSON.stringify double-encodes
+					// arrays under Prototype 1.6 (Array.prototype.toJSON)
+					this.parameters = win.Object.toJSON ? win.Object.toJSON(params) : JSON.stringify(params);
+					// Mojo put it on the app's object too; a second request
+					// with the same object would take it for the app's own
+					var own = this.options && this.options.parameters;
+					if (own && own.$activity) {
+						delete own.$activity;
+					}
+				} catch (e) {}
+				this.luneosOwnActivity = true;	// done: a resubscription sends the same
+			}
+			return doRequest.apply(this, arguments);
+		};
+	}
+
 	function installWebViewShim() {
 		if (typeof PalmSystem === "undefined") {
 			return;
@@ -1222,6 +1278,7 @@
 		// on "load"
 		document.addEventListener("DOMContentLoaded", function () {
 			patchWebView(window);
+			patchServiceRequest(window);
 		}, false);
 	}
 
