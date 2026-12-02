@@ -983,6 +983,249 @@
 		};
 	}
 
+	/*
+	 * Mojo.Widget.WebView without BrowserAdapter
+	 * -------------------------------------------
+	 * On webOS the WebView widget drew a page through the BrowserAdapter
+	 * plugin (<object type="application/x-palm-mojo-browser">), which talked
+	 * to BrowserServer. Neither exists here: the object answers nothing, the
+	 * widget's first call into it (pageFocused, when the scene activates)
+	 * throws, and the scene never finishes setting up - TweetMe stays a grey
+	 * card. 37 of the most popular catalogue's Mojo apps use the widget, for
+	 * help pages, sign-in flows and readers.
+	 *
+	 * Give the widget an <iframe> in the object's place, carrying the
+	 * adapter's methods: openURL, goBack/goForward, reloadPage and stopLoad
+	 * act on the frame; the loading callbacks the plugin used to make
+	 * (loadStarted, titleURLChange, pageDimensions, loadStopped, ...) are made
+	 * from the frame's load events, so apps watching the URL (an OAuth
+	 * redirect) still see it. The frame fills the widget's width and the
+	 * window's height and scrolls its own page, as a touch inside it never
+	 * reaches Mojo's scroller. Everything the plugin did that a frame cannot
+	 * (zoom, selection, spotlight, image saving) is a no-op, so a call to it
+	 * no longer throws. A page from another origin keeps its title and
+	 * location to itself, so for it the widget reports the URL it was asked
+	 * to open: an app waiting for an OAuth redirect inside the frame does not
+	 * see the redirect, and a site that forbids framing (X-Frame-Options,
+	 * CSP frame-ancestors) shows an error page. Pages of the app's own and
+	 * file: pages show in full.
+	 */
+	var ADAPTER_NOOPS = ["addElementHighlight", "addUrlRedirect", "clearCache", "clearCookies",
+		"clearSelection", "clickAt", "connectBrowserServer", "copy", "cut", "deleteImage",
+		"disableSelectionMode", "disconnectBrowserServer", "enableSelectionMode",
+		"gestureChange", "gestureEnd", "gestureStart", "insertStringAtCursor",
+		"interrogateClicks", "mouseEvent", "pageFocused", "paste", "removeElementHighlight",
+		"removeSpotlight", "resizeImage", "saveViewToFile", "scrollEnding", "scrollStarting",
+		"selectAll", "selectPopupMenuItem", "sendDialogResponse", "setAcceptCookies",
+		"setBlockPopups", "setEnableJavaScript", "setMagnification", "setMinFontSize",
+		"setMouseMode", "setPageIdentifier", "setShowClickedLink", "setSpotlight",
+		"setViewportSize", "smartZoom", "generateIconFromFile"];
+	// asked a question by callback: answered with "nothing there"
+	var ADAPTER_EMPTY_ANSWERS = ["elementInfoAtPoint", "getImageInfoAtPoint", "inspectUrlAtPoint",
+		"interactiveAtPoint", "saveImageAtPoint"];
+
+	function makeFrameAdapter(doc, widget) {
+		var frame = doc.createElement("iframe");
+		var history = [], index = -1, navigating = false;
+		var i;
+		frame.setAttribute("frameborder", "0");
+		frame.style.border = "0";
+		frame.style.display = "block";
+
+		function listener() {
+			return frame.eventListener || widget;
+		}
+		function call(name) {
+			var l = listener(), args = Array.prototype.slice.call(arguments, 1);
+			if (l && typeof l[name] === "function") {
+				try {
+					l[name].apply(l, args);
+				} catch (e) {
+					if (window.console) {
+						console.error("WebView shim: " + name + ": " + e);
+					}
+				}
+			}
+		}
+		function size() {
+			var w = frame.parentNode ? frame.parentNode.clientWidth : 0;
+			return {width: w || doc.defaultView.innerWidth, height: doc.defaultView.innerHeight};
+		}
+		function currentUrl() {
+			try {
+				return frame.contentWindow.location.href;
+			} catch (e) {
+				return frame.src;
+			}
+		}
+		function currentTitle() {
+			try {
+				return frame.contentDocument.title || "";
+			} catch (e) {
+				return "";
+			}
+		}
+		function load(url) {
+			call("loadStarted");
+			call("loadProgress", 10);
+			frame.src = url;
+		}
+
+		frame.addEventListener("load", function () {
+			var url = currentUrl();
+			if (!url || url === "about:blank") {
+				return;
+			}
+			if (!navigating && history[index] !== url) {
+				history = history.slice(0, index + 1);
+				history.push(url);
+				index = history.length - 1;
+			}
+			navigating = false;
+			var sz = size();
+			call("loadProgress", 100);
+			call("titleURLChange", currentTitle(), url, index > 0, index < history.length - 1);
+			call("updateGlobalHistory", url, false);
+			call("pageDimensions", sz.width, sz.height);
+			call("didFinishDocumentLoad");
+			call("firstPaintComplete");
+			call("loadStopped");
+		}, false);
+
+		frame.openURL = function (url) {
+			navigating = false;
+			load(String(url));
+		};
+		frame.goBack = function () {
+			if (index > 0) {
+				navigating = true;
+				index--;
+				load(history[index]);
+			}
+		};
+		frame.goForward = function () {
+			if (index < history.length - 1) {
+				navigating = true;
+				index++;
+				load(history[index]);
+			}
+		};
+		frame.reloadPage = function () {
+			if (index >= 0) {
+				navigating = true;
+				load(history[index]);
+			}
+		};
+		frame.stopLoad = function () {
+			try {
+				frame.contentWindow.stop();
+			} catch (e) {}
+			call("loadStopped");
+		};
+		frame.clearHistory = function () {
+			history = index >= 0 ? [history[index]] : [];
+			index = history.length - 1;
+		};
+		frame.getHistoryState = function (cb) {
+			if (typeof cb === "function") {
+				cb(index > 0, index < history.length - 1);
+			}
+		};
+		frame.isEditing = function (cb) {
+			if (typeof cb === "function") {
+				var a = null;
+				try {
+					a = frame.contentDocument.activeElement;
+				} catch (e) {}
+				cb(!!(a && (a.isContentEditable || /^(input|textarea|select)$/i.test(a.tagName))));
+			}
+		};
+		frame.getDimensions = function () {
+			return {width: frame.offsetWidth, height: frame.offsetHeight};
+		};
+		for (i = 0; i < ADAPTER_NOOPS.length; i++) {
+			if (!(ADAPTER_NOOPS[i] in frame) || typeof frame[ADAPTER_NOOPS[i]] !== "function") {
+				frame[ADAPTER_NOOPS[i]] = function () {};
+			}
+		}
+		for (i = 0; i < ADAPTER_EMPTY_ANSWERS.length; i++) {
+			frame[ADAPTER_EMPTY_ANSWERS[i]] = (function () {
+				return function () {
+					var cb = arguments[arguments.length - 1];
+					if (typeof cb === "function") {
+						cb({});
+					}
+				};
+			}());
+		}
+		frame.isLuneOSFrameAdapter = true;
+
+		// The plugin said it was ready once BrowserServer answered; the
+		// widget then opens its url attribute. Say so once the frame is in.
+		setTimeout(function () {
+			var sz = size();
+			frame.style.width = sz.width + "px";
+			frame.style.height = sz.height + "px";
+			call("adapterInitialized");
+		}, 0);
+		return frame;
+	}
+
+	function patchWebView(win) {
+		var M = win.Mojo, WV = M && M.Widget && M.Widget.WebView;
+		if (!WV || !WV.prototype || WV.prototype.setup.luneos) {
+			return;
+		}
+		var setup = WV.prototype.setup;
+		WV.prototype.setup = function () {
+			var doc = this.controller && this.controller.document;
+			if (!this.useAdapter || !doc) {
+				return setup.apply(this, arguments);
+			}
+			var widget = this, create = doc.createElement;
+			// the one <object> setup makes is the adapter
+			doc.createElement = function (tag) {
+				if (String(tag).toLowerCase() === "object") {
+					doc.createElement = create;
+					return makeFrameAdapter(doc, widget);
+				}
+				return create.apply(doc, arguments);
+			};
+			try {
+				return setup.apply(this, arguments);
+			} finally {
+				doc.createElement = create;
+			}
+		};
+		WV.prototype.setup.luneos = true;
+
+		// the frame keeps its own size: the widget sizing it to the page it
+		// cannot measure would make it 0 tall
+		var setDimensions = WV.prototype._setDimensions;
+		WV.prototype._setDimensions = function (el, width, height) {
+			if (el && el.isLuneOSFrameAdapter) {
+				var w = el.parentNode ? el.parentNode.clientWidth : 0;
+				el.style.width = (w || this.controller.window.innerWidth) + "px";
+				el.style.height = this.controller.window.innerHeight + "px";
+				return;
+			}
+			return setDimensions.apply(this, arguments);
+		};
+	}
+
+	function installWebViewShim() {
+		if (typeof PalmSystem === "undefined") {
+			return;
+		}
+		// the framework blob is written after this file: patch the widget
+		// once every script of the page has run, before Mojo starts the app
+		// on "load"
+		document.addEventListener("DOMContentLoaded", function () {
+			patchWebView(window);
+		}, false);
+	}
+
+	installWebViewShim();
 	installDeviceInfoShim();
 	installPalmSystemShim();
 	installTouchDragShim();
