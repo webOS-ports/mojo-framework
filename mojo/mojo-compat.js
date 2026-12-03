@@ -1283,6 +1283,57 @@
 		};
 	}
 
+	/*
+	 * Launch parameters of a plain launch
+	 * -----------------------------------
+	 * On webOS a tap on the icon launched an app with no parameters, and
+	 * Mojo gave handleLaunch "" (it also turns a launch that carries only
+	 * the system's $activity into ""). Many apps, those that open their own
+	 * card above all (noWindow), test for exactly that:
+	 *
+	 *     if (!launchParams) { createStageWithCallback(...) } else { alarm... }
+	 *
+	 * LuneOS's WebAppMgr puts its own keys into every launch
+	 * ({"displayAffinity": 0, "instanceId": "..."}, and "noWindow": true,
+	 * which SAM sends it for an app whose appinfo says noWindow), so such
+	 * an app takes
+	 * the branch for a launch by an alarm or a notification and never opens
+	 * a card. Take those keys out; a launch that carried nothing else has
+	 * no parameters, as on webOS.
+	 */
+	var WAM_LAUNCH_KEYS = ["displayAffinity", "instanceId", "noWindow"];
+
+	function patchLaunchParams(win) {
+		var M = win.Mojo;
+		if (!M || typeof M.convertLaunchParams !== "function" || M.convertLaunchParams.luneos) {
+			return;
+		}
+		var convert = M.convertLaunchParams;
+		M.convertLaunchParams = function () {
+			var params = convert.apply(this, arguments);
+			if (!params || typeof params !== "object" || Array.isArray(params)) {
+				return params;
+			}
+			var copy = {}, removed = false, rest = 0;
+			for (var k in params) {
+				if (!Object.prototype.hasOwnProperty.call(params, k)) {
+					continue;
+				}
+				if (WAM_LAUNCH_KEYS.indexOf(k) !== -1) {
+					removed = true;
+				} else {
+					copy[k] = params[k];
+					rest++;
+				}
+			}
+			if (!removed) {
+				return params;
+			}
+			return rest === 0 ? "" : copy;
+		};
+		M.convertLaunchParams.luneos = true;
+	}
+
 	function installWebViewShim() {
 		if (typeof PalmSystem === "undefined") {
 			return;
@@ -1293,6 +1344,7 @@
 		document.addEventListener("DOMContentLoaded", function () {
 			patchWebView(window);
 			patchServiceRequest(window);
+			patchLaunchParams(window);
 		}, false);
 	}
 
