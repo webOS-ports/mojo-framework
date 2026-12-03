@@ -27389,6 +27389,7 @@ disabled:false
 
 this.passwordAttr={
 hintText:$LL('Enter password...'),
+revealable:true,
 multiline:false,
 focus:false,
 textReplacement:false,
