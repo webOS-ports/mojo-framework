@@ -25,6 +25,20 @@
 	}
 
 	/*
+	 * webOS media extensions
+	 * ----------------------
+	 * Media.Event, Media.AudioClass, AudioTag.extendElement and an audio
+	 * element's .palm were part of webOS's browser; apps used them without
+	 * loading anything, and the ones that load
+	 * /usr/palm/frameworks/media/media.js load it after Mojo. Load it here,
+	 * before the app's own scripts, from legacy-media-framework.
+	 */
+	if (typeof window.Media === "undefined" && document.readyState === "loading") {
+		document.write('<script type="text/javascript"' +
+			' src="/usr/palm/frameworks/media/media.js"><\/script>');
+	}
+
+	/*
 	 * -webkit-border-image without border-style
 	 * ------------------------------------------
 	 * Practically every framed surface in Mojo - grouped lists, buttons,
