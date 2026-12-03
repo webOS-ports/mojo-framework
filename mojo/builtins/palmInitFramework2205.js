@@ -1276,7 +1276,111 @@ var maxedOut=originalHeight&&element.parentElement.clientHeight>=originalHeight;
 Mojo.View.getDimensions(element).width-6+"px";if(element.rows>1){element.style.marginTop="13px";this.inputAreaDiv.style.paddingBottom="13px"}else{element.style.marginTop="12px";this.inputAreaDiv.style.paddingBottom="16px"}this.inputAreaDiv.innerText=element.value;if(!wasVisible)Mojo.Dom.hide(element)},makeWidthGrowable:function(element,limitResize){var shillElm;var oldShill;var maybeUpdate;var visible=Mojo.Dom.visible(element);var origWidth;var st;if(!visible)Mojo.Dom.show(element);this.originalWidth=
 element.offsetWidth;shillElm=document.createElement("div");shillElm.className="TextAreaShill";oldShill=this.controller.get(element.id+"_shill");if(oldShill){shillElm.innerText=oldShill.innerText;Mojo.Dom.remove(oldShill)}shillElm.id=element.id+"_shill";element.parentNode.insertBefore(shillElm.firstChild);Mojo.Dom.hide(shillElm);_.each(["width","font-size","font"],function(style){st=element.style[style];shillElm.style[style]=element.style[style]});origWidth=this.originalWidth||0;maybeUpdate=this.maybeUpdateTextAreaWidthFunc;
 this.maybeUpdateTextAreaWidth=maybeUpdate.bind(this,origWidth,element,shillElm,limitResize);if(!visible)Mojo.Dom.hide(element)},makeHeightGrowable:function(element,limitResize){var maybeUpdate;var visible=Mojo.Dom.visible(element);var originalHeight;if(!visible)Mojo.Dom.show(element);originalHeight=Mojo.Dom.getStyle(this.controller.element,"max-height");if(originalHeight)originalHeight=parseInt(originalHeight,10);if(limitResize){element.style["max-height"]=originalHeight+"px";this.inputAreaDiv.style["max-height"]=
-originalHeight+"px"}if(!this.controller.attributes.preventResize){element.rows=element.rows||1;element.style.overflow="hidden";maybeUpdate=this.maybeUpdateTextAreaHeightFunc;this.maybeUpdateTextAreaHeight=maybeUpdate.bind(this,element,limitResize,originalHeight)}if(!visible)Mojo.Dom.hide(element)}};Mojo.Widget.PasswordField=function(){this.usePasswordTemplate=true;Mojo.Widget.TextField.apply(this)};Mojo.Widget.PasswordField.prototype=Mojo.Widget.TextField.prototype;Mojo.Widget._PickerPopup=function(){};
+originalHeight+"px"}if(!this.controller.attributes.preventResize){element.rows=element.rows||1;element.style.overflow="hidden";maybeUpdate=this.maybeUpdateTextAreaHeightFunc;this.maybeUpdateTextAreaHeight=maybeUpdate.bind(this,element,limitResize,originalHeight)}if(!visible)Mojo.Dom.hide(element)}};Mojo.Widget.PasswordField=function(){this.usePasswordTemplate=true;Mojo.Widget.TextField.apply(this)};
+/* LuneOS: opt-in show/hide toggle, attributes.revealable (default false).
+   PasswordField no longer shares TextField's prototype object, so these
+   overrides cannot leak into plain text fields. Plain DOM only: this block
+   is identical in palmInitFramework506 and palmInitFramework2205. */
+Mojo.Widget.PasswordField.prototype=Object.create(Mojo.Widget.TextField.prototype);
+Mojo.Widget.PasswordField.prototype.constructor=Mojo.Widget.PasswordField;
+(function(){
+var base=Mojo.Widget.TextField.prototype;
+var proto=Mojo.Widget.PasswordField.prototype;
+var label=function(revealed){
+return String(revealed?$LL('Hide'):$LL('Show'));
+};
+
+proto.setup=function(){
+var input,toggle;
+base.setup.apply(this,arguments);
+if(!this.controller.attributes.revealable){
+return;
+}
+input=this.inputArea;
+input.setAttribute('autocorrect','off');
+input.setAttribute('autocapitalize','off');
+input.setAttribute('autocomplete','off');
+input.setAttribute('spellcheck','false');
+input.setAttribute('x-palm-disable-ste-all','true');
+this.controller.element.classList.add('palm-password-revealable');
+toggle=this.controller.element.ownerDocument.createElement('div');
+toggle.className='label palm-password-reveal';
+toggle.setAttribute('x-mojo-touch-feedback','immediate');
+toggle.textContent=label(false);
+this.controller.element.insertBefore(toggle,this.controller.element.firstChild);
+this.revealToggle=toggle;
+this.revealed=false;
+this.concealIfEmpty=this.concealIfEmpty.bind(this);
+this.controller.listen(input,'input',this.concealIfEmpty);
+};
+
+proto.setRevealed=function(revealed){
+var input=this.inputArea;
+var start,end;
+revealed=!!revealed;
+if(!this.revealToggle||revealed===!!this.revealed){
+return;
+}
+if(this.focused){
+start=input.selectionStart;
+end=input.selectionEnd;
+}
+this.revealed=revealed;
+input.type=revealed?'text':'password';
+if(this.focused){
+input.selectionStart=start;
+input.selectionEnd=end;
+}
+this.revealToggle.textContent=label(revealed);
+this.setInputAreaDivText(input.value);
+};
+
+proto.concealIfEmpty=function(){
+if(this.revealed&&!this.inputArea.value){
+this.setRevealed(false);
+}
+};
+
+proto.setInputAreaDivText=function(value){
+if(this.revealed){
+this.inputAreaDiv.textContent=value;
+}else{
+base.setInputAreaDivText.call(this,value);
+}
+};
+
+proto.tapController=function(event){
+var toggle=this.revealToggle;
+if(toggle&&event.target&&(event.target===toggle||toggle.contains(event.target))){
+event.stopPropagation();
+if(!this.disabled){
+this.setRevealed(!this.revealed);
+}
+return;
+}
+base.tapController.apply(this,arguments);
+};
+
+proto.updateText=function(){
+base.updateText.apply(this,arguments);
+this.concealIfEmpty();
+};
+
+proto.handleModelChanged=function(){
+base.handleModelChanged.apply(this,arguments);
+this.concealIfEmpty();
+};
+
+proto.cleanup=function(){
+if(this.revealToggle){
+this.setRevealed(false);
+this.controller.stopListening(this.inputArea,'input',this.concealIfEmpty);
+this.controller.element.classList.remove('palm-password-revealable');
+}
+base.cleanup.apply(this,arguments);
+};
+})();
+Mojo.Widget._PickerPopup=function(){};
 Mojo.Widget._PickerPopup.prototype={kValueAttribute:"x-mojo-value",kValueSelector:"div[x-mojo-value]",kMinTop:10,kRenderLimit:20,kDialogDiffHack:30,setup:function(){var range;var selectedItem;Mojo.assert(this.controller.model&&(this.controller.model.items||this.controller.model.itemsRange),"Mojo.Widget._PickerPopup model requires items or itemsRange to be defined.");if(!this.controller.model.padNumbers)this.zeroPadding=null;range=this.controller.model.itemsRange;this.range=range;this.items=this.controller.model.items||
 this.makeItems(range.min,range.max,range.interval);this.itemTemplate=Mojo.Widget.getSystemTemplatePath("picker/popup-item");this.controller.reparent(this.controller.model.placeOver.parentNode);this.tapHandler=this.tapHandler.bind(this);Mojo.listen(this.controller.element,Mojo.Event.tap,this.tapHandler);this.renderOffset=this.getSelectedIndex()-Math.floor(this.kRenderLimit/2);this.updateFromModel();this.controller.exposeMethods(["close"]);this.controller.scene.pushContainer(this.controller.element,
 this.controller.scene.submenuContainerLayer,{cancelFunc:this.close.bind(this)});this.isDialogChild=this.controller.model.isDialogChild;selectedItem=this.controller.element.querySelector("div["+this.kValueAttribute+"='"+this.controller.model.value+"']");if(selectedItem)this.scrollToCenterItem(selectedItem,false);this.resizeDebouncer=Mojo.Function.debounce(undefined,this.updateFromModel.bind(this),0.1,this.controller.window);this.controller.listen(this.controller.window,"resize",this.resizeDebouncer)},

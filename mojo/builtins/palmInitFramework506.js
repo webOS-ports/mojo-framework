@@ -33641,7 +33641,109 @@ this.usePasswordTemplate=true;
 Mojo.Widget.TextField.apply(this);
 };
 
-Mojo.Widget.PasswordField.prototype=Mojo.Widget.TextField.prototype;
+/* LuneOS: opt-in show/hide toggle, attributes.revealable (default false).
+   PasswordField no longer shares TextField's prototype object, so these
+   overrides cannot leak into plain text fields. Plain DOM only: this block
+   is identical in palmInitFramework506 and palmInitFramework2205. */
+Mojo.Widget.PasswordField.prototype=Object.create(Mojo.Widget.TextField.prototype);
+Mojo.Widget.PasswordField.prototype.constructor=Mojo.Widget.PasswordField;
+(function(){
+var base=Mojo.Widget.TextField.prototype;
+var proto=Mojo.Widget.PasswordField.prototype;
+var label=function(revealed){
+return String(revealed?$LL('Hide'):$LL('Show'));
+};
+
+proto.setup=function(){
+var input,toggle;
+base.setup.apply(this,arguments);
+if(!this.controller.attributes.revealable){
+return;
+}
+input=this.inputArea;
+input.setAttribute('autocorrect','off');
+input.setAttribute('autocapitalize','off');
+input.setAttribute('autocomplete','off');
+input.setAttribute('spellcheck','false');
+input.setAttribute('x-palm-disable-ste-all','true');
+this.controller.element.classList.add('palm-password-revealable');
+toggle=this.controller.element.ownerDocument.createElement('div');
+toggle.className='label palm-password-reveal';
+toggle.setAttribute('x-mojo-touch-feedback','immediate');
+toggle.textContent=label(false);
+this.controller.element.insertBefore(toggle,this.controller.element.firstChild);
+this.revealToggle=toggle;
+this.revealed=false;
+this.concealIfEmpty=this.concealIfEmpty.bind(this);
+this.controller.listen(input,'input',this.concealIfEmpty);
+};
+
+proto.setRevealed=function(revealed){
+var input=this.inputArea;
+var start,end;
+revealed=!!revealed;
+if(!this.revealToggle||revealed===!!this.revealed){
+return;
+}
+if(this.focused){
+start=input.selectionStart;
+end=input.selectionEnd;
+}
+this.revealed=revealed;
+input.type=revealed?'text':'password';
+if(this.focused){
+input.selectionStart=start;
+input.selectionEnd=end;
+}
+this.revealToggle.textContent=label(revealed);
+this.setInputAreaDivText(input.value);
+};
+
+proto.concealIfEmpty=function(){
+if(this.revealed&&!this.inputArea.value){
+this.setRevealed(false);
+}
+};
+
+proto.setInputAreaDivText=function(value){
+if(this.revealed){
+this.inputAreaDiv.textContent=value;
+}else{
+base.setInputAreaDivText.call(this,value);
+}
+};
+
+proto.tapController=function(event){
+var toggle=this.revealToggle;
+if(toggle&&event.target&&(event.target===toggle||toggle.contains(event.target))){
+event.stopPropagation();
+if(!this.disabled){
+this.setRevealed(!this.revealed);
+}
+return;
+}
+base.tapController.apply(this,arguments);
+};
+
+proto.updateText=function(){
+base.updateText.apply(this,arguments);
+this.concealIfEmpty();
+};
+
+proto.handleModelChanged=function(){
+base.handleModelChanged.apply(this,arguments);
+this.concealIfEmpty();
+};
+
+proto.cleanup=function(){
+if(this.revealToggle){
+this.setRevealed(false);
+this.controller.stopListening(this.inputArea,'input',this.concealIfEmpty);
+this.controller.element.classList.remove('palm-password-revealable');
+}
+base.cleanup.apply(this,arguments);
+};
+})();
 /* Compressed by the perl version of jsmin. */
 /* JavaScript::Minifier 0.02 */
 

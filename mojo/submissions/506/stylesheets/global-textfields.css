@@ -529,3 +529,21 @@ textarea.text-edit {
 .palm-dialog-content > .palm-inline-error {
   margin: 14px -22px 0px;
 }
+
+/* LuneOS: PasswordField show/hide toggle ({revealable: true}). Flex, not
+   float: the input is width:100% and would run under a floated toggle. */
+.palm-password-revealable {
+  display: flex;
+}
+.palm-password-revealable > .truncating-text,
+.palm-password-revealable > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.palm-password-revealable > .palm-password-reveal {
+  flex: none;
+  order: 1;
+  float: none;
+  margin: 0 0 0 10px;
+  -webkit-user-select: none;
+}
