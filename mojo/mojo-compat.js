@@ -1445,6 +1445,42 @@
 		M.parseJSON.luneos = true;
 	}
 
+	/*
+	 * The locale, as webOS wrote it
+	 * -----------------------------
+	 * webOS gave PalmSystem.locale as "en_us"; LuneOS's WebAppMgr gives a
+	 * BCP-47 tag, "en-US". Mojo builds folder names from it: the framework's
+	 * month and day names (resources/en_us/datetime_table.json), an app's
+	 * own strings and its localized scene views (resources/en_us/views/).
+	 * With "en-US" none of these are found: a date picker or
+	 * Mojo.Format.formatDate throws on the missing month names, and an app
+	 * whose views are only under resources/<locale> has no scenes.
+	 *
+	 * Mojo.Locale.set gets the locale; give it webOS's form: language and
+	 * region, lower case, joined by "_". A script subtag is dropped (webOS
+	 * had none); anything else is passed on as it came.
+	 */
+	var BCP47 = /^([A-Za-z]{2,3})[-_](?:[A-Za-z]{4}[-_])?([A-Za-z]{2}|[0-9]{3})$/;
+
+	function webOSLocale(tag) {
+		var m = typeof tag === "string" && BCP47.exec(tag);
+		return m ? m[1].toLowerCase() + "_" + m[2].toLowerCase() : tag;
+	}
+
+	function patchLocale(win) {
+		var L = win.Mojo && win.Mojo.Locale;
+		if (!L || typeof L.set !== "function" || L.set.luneos) {
+			return;
+		}
+		var set = L.set;
+		L.set = function (currentLocale) {
+			var args = Array.prototype.slice.call(arguments);
+			args[0] = webOSLocale(currentLocale);
+			return set.apply(this, args);
+		};
+		L.set.luneos = true;
+	}
+
 	function installWebViewShim() {
 		if (typeof PalmSystem === "undefined") {
 			return;
@@ -1457,6 +1493,7 @@
 			patchServiceRequest(window);
 			patchLaunchParams(window);
 			patchParseJSON(window);
+			patchLocale(window);
 		}, false);
 	}
 
