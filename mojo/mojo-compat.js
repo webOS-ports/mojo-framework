@@ -1334,6 +1334,117 @@
 		M.convertLaunchParams.luneos = true;
 	}
 
+	/*
+	 * JSON that webOS accepted
+	 * ------------------------
+	 * Mojo.parseJSON tries JSON.parse, then Prototype's sanitized evalJSON,
+	 * and throws when both refuse. Some apps were published with files
+	 * that are not quite JSON, written as JavaScript object literals: keys
+	 * without quotes ({"source": "...", scenes: "main"} in sources.json),
+	 * trailing commas, comments. Such an app now stops at "Badly formed
+	 * JSON string" before any of its code runs; on webOS it launched.
+	 *
+	 * Where both of Mojo's parsers refuse, read the text once more as such
+	 * a literal: quote bare keys, turn single-quoted strings into double-
+	 * quoted ones, escape control characters inside strings, drop comments
+	 * and trailing commas, and hand the result to JSON.parse. Nothing is
+	 * evaluated; text that is still not JSON throws Mojo's own error.
+	 */
+	function relaxedJSON(text) {
+		var out = "", i = 0, n = text.length;
+		var IDENT_START = /[A-Za-z_$]/, IDENT = /[\w$]/, SPACE = /\s/;
+		function skipSpace(k) {
+			for (;;) {
+				while (k < n && SPACE.test(text.charAt(k))) {
+					k++;
+				}
+				if (text.charAt(k) === "/" && text.charAt(k + 1) === "/") {
+					while (k < n && text.charAt(k) !== "\n") {
+						k++;
+					}
+				} else if (text.charAt(k) === "/" && text.charAt(k + 1) === "*") {
+					var e = text.indexOf("*/", k + 2);
+					k = e < 0 ? n : e + 2;
+				} else {
+					return k;
+				}
+			}
+		}
+		while (i < n) {
+			var c = text.charAt(i);
+			if (c === '"' || c === "'") {
+				var str = '"';
+				i++;
+				while (i < n && text.charAt(i) !== c) {
+					var ch = text.charAt(i);
+					if (ch === "\\" && i + 1 < n) {
+						var nx = text.charAt(i + 1);
+						str += nx === "'" ? "'" : ch + nx;
+						i += 2;
+						continue;
+					}
+					if (ch === '"') {
+						str += '\\"';
+					} else if (ch < " ") {
+						str += "\\u" + ("000" + ch.charCodeAt(0).toString(16)).slice(-4);
+					} else {
+						str += ch;
+					}
+					i++;
+				}
+				if (i >= n) {
+					throw new SyntaxError("unterminated string");
+				}
+				out += str + '"';
+				i++;
+			} else if (c === "/" && (text.charAt(i + 1) === "/" || text.charAt(i + 1) === "*")) {
+				i = skipSpace(i);
+				out += " ";
+			} else if (IDENT_START.test(c)) {
+				var j = i;
+				while (j < n && IDENT.test(text.charAt(j))) {
+					j++;
+				}
+				var word = text.slice(i, j);
+				out += text.charAt(skipSpace(j)) === ":" ? '"' + word + '"' : word;
+				i = j;
+			} else if (c === ",") {
+				var after = text.charAt(skipSpace(i + 1));
+				if (after !== "}" && after !== "]") {
+					out += c;
+				}
+				i++;
+			} else {
+				out += c;
+				i++;
+			}
+		}
+		return JSON.parse(out);
+	}
+
+	function patchParseJSON(win) {
+		var M = win.Mojo;
+		if (!M || typeof M.parseJSON !== "function" || M.parseJSON.luneos) {
+			return;
+		}
+		var parse = M.parseJSON;
+		M.parseJSON = function (jsonText) {
+			try {
+				return parse.apply(this, arguments);
+			} catch (e) {
+				if (typeof jsonText !== "string") {
+					throw e;
+				}
+				try {
+					return relaxedJSON(jsonText);
+				} catch (ignored) {
+					throw e;
+				}
+			}
+		};
+		M.parseJSON.luneos = true;
+	}
+
 	function installWebViewShim() {
 		if (typeof PalmSystem === "undefined") {
 			return;
@@ -1345,6 +1456,7 @@
 			patchWebView(window);
 			patchServiceRequest(window);
 			patchLaunchParams(window);
+			patchParseJSON(window);
 		}, false);
 	}
 
