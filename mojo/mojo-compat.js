@@ -97,6 +97,19 @@
 	}
 
 	/*
+	 * PDK plugins in the page
+	 * -----------------------
+	 * A hybrid app's <object type="application/x-palm-remote"> ran a PDK
+	 * executable from the app that the page called into, and that called
+	 * the page. /usr/palm/frameworks/pdkhybrid/hybrid.js does that with
+	 * pdk-hybridd (pdk-luneos); it does nothing in a page without one.
+	 */
+	if (!window.__luneosPdkHybrid && document.readyState === "loading") {
+		document.write('<script type="text/javascript"' +
+			' src="/usr/palm/frameworks/pdkhybrid/hybrid.js"><\/script>');
+	}
+
+	/*
 	 * -webkit-border-image without border-style
 	 * ------------------------------------------
 	 * Practically every framed surface in Mojo - grouped lists, buttons,
