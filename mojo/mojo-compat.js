@@ -25,6 +25,64 @@
 	}
 
 	/*
+	 * Array.prototype.sort of a short array
+	 * -------------------------------------
+	 * webOS ran apps on V8 (libv8.so in webOS 3.0.5), whose sort took an
+	 * array of up to 22 elements through an insertion sort: each element in
+	 * turn moves left past every earlier one that compare(earlier, element)
+	 * finds greater than 0. Chromium's sort gives the same result for a
+	 * comparator that is consistent, but not for one that is not, and apps
+	 * shipped such comparators without noticing. Tasks@Hand sorts its
+	 * schema migrations with function (m) { return m.id; }, always greater
+	 * than 0: webOS's sort reversed the list and the app ran the migrations
+	 * from the first; Chromium's keeps it, so the app ran them from the
+	 * last, altered its tasks table before creating it, and recorded the
+	 * failed step as done ("no such column: tasks.branch_state_id").
+	 *
+	 * So an array of up to 22 elements sorted with a comparator is sorted as
+	 * webOS's V8 did. Everything else, and an array with holes or undefined
+	 * elements (which that V8 set aside before sorting), is sorted by
+	 * Chromium as before.
+	 */
+	(function () {
+		var chromiumSort = Array.prototype.sort;
+		var WEBOS_INSERTION_MAX = 22;
+
+		function shortAndDense(a) {
+			if (!Array.isArray(a) || a.length > WEBOS_INSERTION_MAX)
+				return false;
+			for (var i = 0; i < a.length; i++) {
+				if (!(i in a) || a[i] === undefined)
+					return false;
+			}
+			return true;
+		}
+
+		function sort(compare) {
+			if (typeof compare !== "function" || !shortAndDense(this))
+				return chromiumSort.apply(this, arguments);
+			var a = this;
+			for (var i = 1; i < a.length; i++) {
+				var element = a[i];
+				var j = i - 1;
+				for (; j >= 0; j--) {
+					var earlier = a[j];
+					if (compare.call(undefined, earlier, element) > 0)
+						a[j + 1] = earlier;
+					else
+						break;
+				}
+				a[j + 1] = element;
+			}
+			return a;
+		}
+
+		Object.defineProperty(Array.prototype, "sort", {
+			value: sort, writable: true, enumerable: false, configurable: true
+		});
+	}());
+
+	/*
 	 * webOS media extensions
 	 * ----------------------
 	 * Media.Event, Media.AudioClass, AudioTag.extendElement and an audio
@@ -36,6 +94,19 @@
 	if (typeof window.Media === "undefined" && document.readyState === "loading") {
 		document.write('<script type="text/javascript"' +
 			' src="/usr/palm/frameworks/media/media.js"><\/script>');
+	}
+
+	/*
+	 * PDK plugins in the page
+	 * -----------------------
+	 * A hybrid app's <object type="application/x-palm-remote"> ran a PDK
+	 * executable from the app that the page called into, and that called
+	 * the page. /usr/palm/frameworks/pdkhybrid/hybrid.js does that with
+	 * pdk-hybridd (pdk-luneos); it does nothing in a page without one.
+	 */
+	if (!window.__luneosPdkHybrid && document.readyState === "loading") {
+		document.write('<script type="text/javascript"' +
+			' src="/usr/palm/frameworks/pdkhybrid/hybrid.js"><\/script>');
 	}
 
 	/*
